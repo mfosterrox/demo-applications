@@ -1,4 +1,4 @@
-apiVersion: tekton.dev/v1beta1
+apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: rox-deployment-check
@@ -24,7 +24,7 @@ spec:
       mountPath: /deployfile
   steps:
     - name: rox-deployment-check
-      image: centos:8
+      image: registry.access.redhat.com/ubi9/ubi:latest
       env:
         - name: ROX_API_TOKEN
           valueFrom:
@@ -37,12 +37,13 @@ spec:
               name: $(params.rox_central_endpoint)
               key: rox_central_endpoint
         - name: GRPC_ENFORCE_ALPN_ENABLED
-          value: "FALSE"
+          value: "false"
       script: |
         #!/usr/bin/env bash
-        set -e
         set +x
+        set -o pipefail
         cat /deployfile/deploy.yml
-        curl -k -L -H "Authorization: Bearer $ROX_API_TOKEN" https://$ROX_CENTRAL_ENDPOINT/api/cli/download/roxctl-linux --output ./roxctl  > /dev/null; echo "Getting roxctl"
-        chmod +x ./roxctl  > /dev/null
-        ./roxctl deployment check --insecure-skip-tls-verify -e $ROX_CENTRAL_ENDPOINT -f /deployfile/$(params.file)
+        curl -k -L -H "Authorization: Bearer $ROX_API_TOKEN" https://$ROX_CENTRAL_ENDPOINT/api/cli/download/roxctl-linux --output ./roxctl > /dev/null
+        echo "Getting roxctl"
+        chmod +x ./roxctl > /dev/null
+        ./roxctl deployment check --insecure-skip-tls-verify -e $ROX_CENTRAL_ENDPOINT -f /deployfile/$(params.file) | tee $(results.check_output.path)

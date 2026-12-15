@@ -1,4 +1,4 @@
-apiVersion: tekton.dev/v1beta1
+apiVersion: tekton.dev/v1
 kind: Task
 metadata:
   name: rox-image-check
@@ -19,7 +19,7 @@ spec:
       description: Output of `roxctl image check`
   steps:
     - name: rox-image-check
-      image: centos:8
+      image: registry.access.redhat.com/ubi9/ubi:latest
       env:
         - name: ROX_API_TOKEN
           valueFrom:
@@ -32,10 +32,12 @@ spec:
               name: $(params.rox_central_endpoint)
               key: rox_central_endpoint
         - name: GRPC_ENFORCE_ALPN_ENABLED
-          value: "FALSE"
+          value: "false"
       script: |
         #!/usr/bin/env bash
         set +x
-        curl -k -L -H "Authorization: Bearer $ROX_API_TOKEN" https://$ROX_CENTRAL_ENDPOINT/api/cli/download/roxctl-linux --output ./roxctl  > /dev/null; echo "Getting roxctl"
-        chmod +x ./roxctl  > /dev/null
-        ./roxctl image check --insecure-skip-tls-verify -e $ROX_CENTRAL_ENDPOINT --image $(params.image)
+        set -o pipefail
+        curl -k -L -H "Authorization: Bearer $ROX_API_TOKEN" https://$ROX_CENTRAL_ENDPOINT/api/cli/download/roxctl-linux --output ./roxctl > /dev/null
+        echo "Getting roxctl"
+        chmod +x ./roxctl > /dev/null
+        ./roxctl image check --insecure-skip-tls-verify -e $ROX_CENTRAL_ENDPOINT --image $(params.image) | tee $(results.check_output.path)
